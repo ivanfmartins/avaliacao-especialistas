@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação por Especialistas · Modelo PLACE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO — edite apenas este bloco
+   ===================================================================== */
+window.CONFIG = {
+  // URL do app da Web do Apps Script (termina em /exec).
+  // Deixe vazio para testar a página sem enviar nada (modo demonstração).
+  SCRIPT_URL: "",
+
+  // Materiais que o especialista precisa consultar (links do Drive, por exemplo).
+  // Itens sem URL não aparecem.
+  MATERIAIS: [
+    { titulo: "Documento Síntese do Modelo PLACE", url: "" },
+    { titulo: "Cenário ilustrativo AlgoQuest", url: "" }
+  ],
+
+  // E-mail de contato exibido para dúvidas (opcional)
+  CONTATO: ""
+};
+</script>
+<style>
+:root{
+  --verde:#09864A; --azul:#0277BD; --laranja:#CD8C2B; --roxo:#8F1EAE; --vermelho:#C00000;
+  --tinta:#1a1a1a; --suave:#5b5b5b; --linha:#e3e3e3; --fundo:#f6f7f9; --cartao:#fff;
+  --foco:#0277BD;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.6 Inter,Arial,Helvetica,sans-serif}
+h1,h2,h3{font-family:Poppins,Inter,Arial,sans-serif;line-height:1.25;margin:0}
+a{color:var(--azul)}
+.faixa{display:flex;height:8px}
+.faixa span{flex:1}
+.faixa span:nth-child(1){background:var(--verde);flex:24}
+.faixa span:nth-child(2){background:var(--azul);flex:24}
+.faixa span:nth-child(3){background:var(--laranja);flex:29}
+.faixa span:nth-child(4){background:var(--roxo);flex:23}
+
+/* Cabeçalho */
+header.topo{background:#fff;border-bottom:1px solid var(--linha)}
+.topo .conteudo{max-width:860px;margin:0 auto;padding:28px 20px 22px;text-align:center}
+.topo h1{font-size:clamp(22px,4vw,32px);font-weight:700}
+.topo .sub{font-family:Poppins,sans-serif;font-style:italic;font-weight:500;color:#333;margin-top:6px;font-size:clamp(14px,2.2vw,17px)}
+.topo .sub2{color:var(--suave);font-size:14px;margin-top:2px}
+.topo hr{border:0;border-top:1px solid var(--linha);margin:18px auto;max-width:620px}
+.topo img.logos{max-width:min(560px,100%);height:auto;display:block;margin:0 auto}
+
+/* Barra fixa de progresso */
+.barra{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--linha)}
+.barra .conteudo{max-width:860px;margin:0 auto;padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.passos{display:flex;gap:6px;flex:1;min-width:240px}
+.passo{flex:1;height:6px;border-radius:3px;background:#e6e6e6;border:0;padding:0;cursor:pointer}
+.passo.feito{background:#9cc7a8}
+.passo.atual{background:var(--azul)}
+.passo:disabled{cursor:default}
+.estado{font-size:13px;color:var(--suave);white-space:nowrap}
+.estado.ok::before{content:"● ";color:var(--verde)}
+.estado.salvando::before{content:"● ";color:var(--laranja)}
+.estado.erro::before{content:"● ";color:var(--vermelho)}
+.rotulo-secao{font-size:13px;font-weight:600;color:#333;width:100%}
+
+main{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+.cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:24px 26px;margin-bottom:16px}
+.cartao.titulo-secao{border-top:6px solid var(--cor,var(--azul))}
+.titulo-secao h2{font-size:22px}
+.titulo-secao .intro{margin-top:12px}
+.intro p{margin:.5em 0}
+.intro ul{margin:.4em 0 .6em;padding-left:1.2em}
+.legenda{display:grid;gap:6px;margin-top:12px;font-size:14px}
+.legenda div{display:flex;gap:10px;align-items:baseline}
+.legenda b{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:#eef3f8;color:#1d4f7a;font-family:Poppins,sans-serif}
+.nota{background:#fff8e6;border-left:4px solid var(--laranja);padding:10px 14px;border-radius:6px;font-size:14px;margin-top:12px}
+.materiais{margin-top:14px;padding:12px 14px;background:#eef6fc;border-radius:8px;font-size:15px}
+.materiais ul{margin:.3em 0 0;padding-left:1.2em}
+
+/* Princípios */
+.principio h3{font-size:20px}
+.ancora{font-size:14px;margin-top:6px;color:#222}
+.enunciado{margin:14px 0 6px;padding:14px 18px;font-style:italic;border-left:6px solid var(--bd);background:var(--bg)}
+.enunciado.eq{border-bottom:3px solid var(--bd)}
+
+/* Perguntas */
+.pergunta{margin-top:20px}
+.pergunta:first-child{margin-top:0}
+.pergunta > label.enun, .pergunta > .enun{display:block;font-weight:600;margin-bottom:8px}
+.obrig{color:var(--vermelho);margin-left:2px}
+.dica{font-size:13px;color:var(--suave);margin:-4px 0 8px}
+textarea,input[type=text],input[type=number],input[type=date]{width:100%;font:inherit;border:1px solid #cfcfcf;border-radius:8px;padding:10px 12px;background:#fff}
+textarea{min-height:96px;resize:vertical}
+textarea:focus,input:focus{outline:2px solid var(--foco);outline-offset:1px;border-color:transparent}
+.opcoes{display:grid;gap:8px}
+.opcao{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--linha);border-radius:8px;cursor:pointer}
+.opcao:hover{background:#fafafa}
+.opcao input{width:18px;height:18px;accent-color:var(--azul)}
+.opcao.com-texto input[type=text]{flex:1;padding:6px 10px}
+
+/* Matriz 1–4 */
+.matriz{border:1px solid var(--linha);border-radius:10px;overflow:hidden}
+.linha-m{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--linha)}
+.linha-m:first-child{border-top:0}
+.linha-m .crit{font-size:15px}
+.escala{display:flex;gap:6px}
+.escala label{position:relative}
+.escala input{position:absolute;opacity:0;width:1px;height:1px}
+.escala span{display:grid;place-items:center;width:44px;height:38px;border:1px solid #cfcfcf;border-radius:8px;font-weight:600;cursor:pointer;background:#fff;user-select:none}
+.escala input:focus-visible + span{outline:2px solid var(--foco);outline-offset:2px}
+.escala input:checked + span{color:#fff;border-color:transparent;background:var(--azul)}
+@media (max-width:620px){
+  .cartao{padding:18px 16px}
+  .linha-m{grid-template-columns:1fr}
+  .escala span{width:auto;flex:1}
+  .escala label{flex:1;display:flex}
+  .escala label span{width:100%}
+}
+.erro-campo{outline:2px solid var(--vermelho);outline-offset:3px;border-radius:10px}
+.msg-erro{color:var(--vermelho);font-size:14px;margin-top:6px}
+.alerta-coment{display:none;font-size:14px;color:#8a4b00;background:#fff4e0;border-radius:6px;padding:6px 10px;margin-bottom:8px}
+.alerta-coment.ativo{display:block}
+
+/* Navegação */
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:8px}
+button.btn{font:600 16px Poppins,Inter,sans-serif;border-radius:10px;padding:12px 22px;cursor:pointer;border:1px solid transparent}
+.btn.prim{background:var(--azul);color:#fff}
+.btn.prim:hover{background:#01659f}
+.btn.sec{background:#fff;color:#222;border-color:#cfcfcf}
+.btn:disabled{opacity:.6;cursor:wait}
+.aviso-demo{max-width:860px;margin:12px auto 0;padding:10px 14px;background:#fff4e0;border:1px solid #f0d199;border-radius:8px;font-size:14px}
+.tela{max-width:640px;margin:40px auto;text-align:center}
+.tela h2{font-size:24px;margin-bottom:10px}
+.tela input{max-width:320px;text-align:center;letter-spacing:2px;text-transform:uppercase;margin:12px auto;display:block}
+.rodape{text-align:center;font-size:13px;color:var(--suave);margin-top:28px}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="faixa" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+<header class="topo">
+  <div class="conteudo">
+    <h1>Avaliação por Especialistas</h1>
+    <div class="sub">Modelo PLACE · Pedagogical Layers for Adaptive and Contextual Engagement</div>
+    <div class="sub2">Arquitetura em Quatro Camadas para Design de Feedback Pedagógico Adaptativo em Jogos Sérios</div>
+    <hr>
+    <img class="logos" alt="PPGCC, Instituto de Informática, Universidade Federal de Goiás e LABJIS" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABGgAAAB4BAMAAABcPdmLAAAAMFBMVEX////+/v78/Pz09PTk5OTLy8umpqaBgYFdXV06OjoWFhYPDw8NDQ0MDAwKCgoDAwPnah4dAAA350lEQVR42u29X3ck13Uv9jsFDC2ZJGqfapC6N+YMuqowtNeKZaK7MPRaN7E0gxnq5i0SKSmP9zqW/Q3yAfKSl/sN7Pj6MetKpqSbtysOZug4ayXRoBqgpJsVc1CnCiCVrJCos081SFvXM6idh6oGuvFn0ABm6JGCWpzh9Onq6upzfrXP/vPbe8/g8jj9iJb7X/qHX13OQ3vMXk7B6UfQiRfA7nIizg8aDUAOzaAiAHzs2eL00Xc0NBPDTVxC+ZXv+PmbIxUlfV8Y+SVcmmPmrBMY/PMv/wrw/hm+/KuxMf3lX0ETDktw/Z+iL/22/pUaPxsAtP6y+udfUv/pS18aDSsE+sta/+pL+rl7oIP/PEkW/4XDr3Apa84jaVSkCdAAg0snk2PixEwKCqr6WhEgjrPxYS/SmgAWztp1UH4n1BoQx3rwfM2QjuLkDuEtCC5lzXlAE/c1QQMAiwmMA4BOcjCmzfi+FXo3Imre4dCY0Ts6iMNQQ7MwaxQAoHQURZqU75gt3XueJsjrRP1FALIikEu95uygUSoJFcUE1APWmu4BUDrRpIMQqAccpTTYn1c9048inYRAOcgtjSZcd/px70YXAHbu0U4BwKMkSjpvA4DcNbL+HOk1Kuwni0sA1EzfOWcuUXNW0Pj61e+0/3wLj/4t5eyg1Kv/en/sMYjzETiG3+hf/xYAoPMWPv3rlBwAqOE3+m/ebE6Z/+7/9RNygB8n8ffaRXpLdp6nhYmiOL7V3u2KiKxfQgbwzv3JK38a9ekwBP806VejK7+TfPdb+++80hpcSt9Ovntzf3jDAVCd5Mb39of25HlSgoO4vzJ6MR/HcUiXmLmIn8b7Hpvi8Ni37Xojwr1k+U/HJ7hVdnScjA+zckCQvPn22InF87M36ThJbh+8XobI4HKDupBzb/adbOOwWJj5k9Q0cn0CHHjMDRZU/OZhKKko+ePxIZbnyUFze3xgWZ4rUP9aeoSj8Bj5E5ED4MXXJwS5NMptEPW/OT7sAATx9fGh50cN1p24f2dyO1p2zl2C5jyg+b6Dun4TwGz0RjFsxn7A+2NRAej5fekh7sCFrPQIIPW7wCs3H3MBtY+jT9+H+vZz5AtRcT8+pMKoFZGsuATNmY/H2To00xKA23/dTuCjzXUoxk0AK3cBqOhG88Z7zE6RvvFlJgdAtQB5z+SsoocLLBjh6PEPDbvABqf7QhShDVrocXWpeSVudMIhbersRxXFvcNjM30GuUvQnPUQm0IXagmA1pVqBm0K5dRNAFqTQxA1FtL3U2antM7nmk2nBcj3U8NOGd1jeF70TQB49JeDnKHT+GWZKvo1ho7atV4kAmABKP1UQAN16+jY/KX5dK7tiXNBrH/8TQAHSo0BnP7xN4EZTU4FNwiA/GDtnuTQigY9OAAtQD5cu2fZIdBZDUTXAaD+y1VjCyCyVJyunwIAGYeg26CigUVEAGgARN3x0+0ZNzwll7B4NoqwNQxgRo2PlYM3AXgEIAgBYGdzLVUElsyry8ZVBgCymqbaAZIBoAZHO+laJQCsmcYQJgAPDXTUA4C63GjCEz0Am8a1w6NjZ/0sKPB6sn6JmmcDmirfBODRwnBsNW3ZLOqWF94EIO8ONjQzALWQNvvKPAB8OjDEAFiROKUJgLxrKnEAnD51N1FVZwmQHQcECQCUzW5EQQJISQ5eMr47PTijxVQ7e+mLeSagqZkbnXQMNFIyABCgrzcac9oiQPLGDm/2jR9m7X4iDDWMAODR4H77eE9jcGsN1Ac6sR+9LyNdxwIAwrFVP5PYoKDfr2X1EhfPxk9z7Fo0drVI48AxYw7j1uK+CeBRVoyHwucB4IfmLGsrjmTsLlS00HwR631H86F7mhYznTiOxPHgC6bOTJp7Rx4cfeI7h94+UPzVcfo6n/btoo668I+Z/mdA9xR0m2+6t3FEG2mwlI9HkQmAsD3jHLfaqgIAFYRucpHVOb15QZwkK3sQ9UVHsyf8QYc9QXr/3eN9RJ3upBt1ACDuHrMw5liTwAvDfVCNQYTZAIj1UfTZ84JGqeOeY2qVDrUE4PGReww7ALA+DhDSNwE8NhdymOlg/OsvEGqK+v0VzKwI+OnTTvUTjH9aHl/jMjs01Ysj03/zuBiGDt4a/+FZ2i2AybEGM+mxLDKFZAQa6419yKYAKFg5+oly9vwzDEBk4pme0Q2OhmEXQM2+O25xeThxmUbSuIuRXp6Kv0114ihxhN0Vx3jqoHGh5E+ezdGx11Crodr5C4KWkLL358d9dLd//ebY63/HJRDriTEAwEv2+N/U74zshs3ZA+zKGjWB/aNP4k/PLWl61wHUrlDzY2GnTrsZ6oNw09h+TGgAcvRpuWC8SQe6AACnL+TT6/ebUBNhRWBPl32LIUE2NwBgOQRkrQAQRwcawgFbEcuagGXhaWMQfPALRFPLij1W71P9/svp2OtAd8JchXV6RNJEeXSMqFGBvt1c3iu/dGB27m06gILe0X1u7tygoYAA1Dwh56IIwGNWzXNzn7HvsQFgGZoA7DEfecRyvpCoUKE++nnOW2kxLSAX42SRRswZx+7UOwoSQuNlQBAT7OZocLRKMnI6ebcjTZohrPX6VFGvlXp1pu+/VzQqnG4Een2sSpJ0JpTVBWsIUOqoBruUH0sg0NRie0aJmTR05vtRfcRxRue0nrTuJN+cXBAN3enfBCCOQ69BggMQLLeTWK5DdZ8R9cELj/KK7Vq76lamJJAnnaXRi0Qk2zjtudERwX/QOqkJfqOABPuPZr058mDH/VA3hHyaSuPv3OnXPHtb5O6pgsnrh/6kB20l5+6xp/4sNFF13CPUYtJrIzH7APV0dIwe7J8LNMFt6M6NRsP2WwVFJdCdNwkA87j1QuoPv96c8D8BRAAg41LBdc4kDU5c8PCI3JUsP9FoPD45Jz4INall+f4UX0uoaV812xthaR+2o/mKk147qOupbqX/h/9a7OyfojanyTsV9Q+TCVVkguGxKK9DDvksamsS01Py08zEntLXvwkAq2ZfnnqKXv0mANzLR2aMO96NUB+1ji+CGXEaSuujqrQKgom1my4OOjpuTqPb0qTZeOK69vSZfI0quAmV/D3w364NTo3DRTe3JkdmbhkeHm/Y2/wsBqZKYv9pOfe8d+6rhptUmw/Ea0l891VjNtYm5/kTpkcdY6Wrs7vgDq2c00DQPcYyMRcTX7T7lPbOKNIHas6Jz4f1CAzxCFC6C7ylAKXVqZjpbh1W5mxoqxO+IrTR9LMSRicwos+zPc2PUhJ28qNjj825xMb5FWFhTdDRj/BcHYr2Ix39vm6D50pOlqnCHqEezpl++ySpaZyUvhetHFF7Oqw1HW/y1vmTDP/Dgilack+d7rn37lHnv/xlfoJvfF/2HKNjXMgrxwCUfmPjKS/7lPd03LpKDnEjk9lrMhgsO+C4XXT0K4oYwrtzvL/nPfqr00Ez3w+L8UkVB0B05I7ECBgAXHSGR1oHoXvqHGH568FR3f4Hg/XTVDfPHQGSusjiMhNUFBxdZP1PxTaWzWZicgCIIg0IpzlDH4l3jLn4VRdw84Gf99pJYT71BwRBX09sxXrkt9qf7bn2nUAar0geTitpZnrhsSErexHQ/CBdO/L9319LGarRUNob//QHeOXmuOKix1lO1Po5ivPfR+0AeOHgmCCYvhBx7/yHbbxx4gAVdgFwmubsQm3qE+7GukWAq0UVvh/us/D/+C8/fDJshv3WlTgims0vAAB6PFJ01ChAM1xoDKLQTp2KcUdaPB+SiXxu0Hx6P02LI2PZIAfQlAYINTk4yYDOzf3oNOBNgKZ5qPRFfHuShzT+cB1wtdrf/ExRc6w1VB98pwo0IGVmchKjwuONJxH2ukCtCMG1/Krwj78JbJwqbFRv5H6WlgJ0xREAtRuONGHHzZKrV0ZaeTY1aJgmrn3AhDwPaO56c7kYXht3qN1Vfi65TVcBgGsA6GkHwPjA66Ozii4wo7vm8Jz3LrRsDAAhHbIYWsxMwwW8kMZ7qt+RAB4McrijD+0h1sIoDCI2x6O/gueJ90S/ihfqrtv3fwMIRlMSbozJMACIR3vO9I/nvjLNk4pYee882QhrCmx5QqV6nDmw5dyS219GpckB5V10ro9Q7wCA5o7MFumLrJtt6BEbh70MrYmX/pPy8LQGUJvTkBdtOJJiEeAqhsofggHPC2J/MB1iG4HiHfdI5QBUZ7RQuZsSNuPXPqSFnicbodwAi5uIBsjmBljYNdp7Y9XNhIe9BU3UKYjGSFjSCs3uuZUahzzvHc5AOPCNjxy1z8qqOj6IqNVIm9IaEFPwae48P+9ZRRDj6cdSmx//C+8djXfWfzK1ZrcOeIvHvVMW8ILlfcLDmbmsIuW4K0jU+bIRVgmODk1DCrcfH5jjogt4wdKh4ByXAHDr7piBJbyxBMxG4fk1YVXnPUBH949nG+ycG40zstE7Xu0+dQXzCSEvNpdTY64bTjwCu5h2wNmD357VwPxbP30aGekH3o+5PHfn9Gpc2OTmo55/Hnfr8kYXwNurkw+YaphNV6IxbwVzsQRg5e77/gXce47GtuCndvg2C4/IldVpqKCzdwCwcA7SBIB9h5FP4ISdKvB5rwuIpwGIzRbU3WXaWb/41irCQBtWoDRjfk6rezaJBQj6E4WxIM3qqmDMVaBMu2UtuXPPD1umxvX+lH26KeHbboKIqR5kaTEFs6HTxNkBEDmwA1Sb+C4nbA8qUuKN6K+ACXW9/cfv5vwUkos7+1LXWj6PpPGiMbflMysJa3YA4EocrU9oXbV5/5sA3s5MY5RrBvJNAJiNo3uNdXke45sdAE//8ml7W5jUJN1R7aSpmSIW0tgqO2sAKdfeYMsR2Vk74QcGEAW0QVbO9G2eqcvUXhwz2LerVJ6dAYXSmvs6SNwky/iZgEZso/O/bSaBLY1svBInDXNbRXXhc3uqMwxA62hwZs2UG0/NL6fi3k/pcnEAZKC0jNca2UzTw7aYwtHEh/bB3hnpzXJAbMXjqax3YRPNzQqvXpR75D9OmqT3OQClzacHoZ8PwtYM3f/JJYf5M5M0tf3xNwFcSdgLeMyuMQ0t6TtQAQOKdFnIoDn129CRA7RamIJoOYmZFovh9jGm2hlycTlTSwd6/aYDUKcEtTKGmdW0OAcG3RiUPp3yw5n2bzyFIKwEwcFv5MEZNicn3IBmuLw/9iBnx88KNMo+BAB8wwU5KwrH9qebALxvu4ABpbs/gRs08v76O4odoIOX186OUcN0xOYekWQtT+dO8bMBaKQXbWYDdgDqVUUYoWZnkK4Vp5rbxwgOOky/mWa11zpx9nRJji9bcxZ7mzkPD2lhQcj8zEAD26AD332Qu30XNiAmvwkAM3/21+IUzf8XD1CHm0UXAF7/k/fFabX8v53dc7LFRQh4NOGdtemYwnN6RLdfZ+mIW4hyMGjh4a/SqHhEOcgG1ZNULneKB+ds5p1fZ1l9tuyQU7zT/uAQl1GeZAgKMzc76sHjSDbX7J4RaMQMlm8CAG7cmJjW9MG3mvto6DePtBKb3W/qH73SjP3v+jwqq6PRgo/dhAOgp6PK9ZNa1jNKEwJQplm6MVKMBkp1QwB2kKZF+EQIjhDVZuTs/6VG4Y4pf5qu2kCh6OlVs1OvPfdDMyotNcIM48mgqQ5NKQehde6ZNdQo03foOJ9B9qPx+nqzBDjz4Fb3oq4IswIofUj+62kZF1rFyeJL4jIor0fgQZoeaOM7KUgTOEsHG1EvLQ77k46RPdJoy9a1sVulycGm5PVp+pyy0T+mi9JT5E7Ixd2/KT+HaipL6anSfITtYcGqQmsozJ8RaMSu/cV/d6wIehDeHE8eXCikzu5+b+yUW39+HsnGBBV6x1jiU4EmThZviXMwinBL1rJ0zLvsVKpxx8/SNI+WezTmnGN10u7UJEPBtX9IA2JTmu+ftLGVE1lKyxNFL6ZRvdViE0Hw6QnFNvqWLYCZ77UnUXb3yTUe9KcfvDE5h5WOcn5mkoaz9C/+9Li41Vq3253c5vNKqz85FOHDWT3+eXhuKpcK4+UbN6HegiAl1HW2en9cnDhJAcrS+/2k/857DoN9kMgoPTlQkxpCfaA7siOoUDtk8L57smNrfLE748GL+uE0v2H+rVZ3fcKGM3x7EFkHrzfK1CH7RMHnhtqWxaFTgn7O+TPr98Sp/ovv0BjNj0fD6sbNMUFcQOZSLd87PkN1avspd3RkV3dTl6RZ/LojyG0Bpwp1em9iC5IqA/npIIrjb/NtJ/uogRppzoroRMPVEZoQwhOeBhm3GNV3x0+cTheu756u2EgRclBAR9RvKGIL751mPmk+bPGpMDTdZwYaybTw66P6r++ZfHO032txo+FPGQC2KIWMxJL88FzRJ2bC+TATREn/W44AVfWdS1PfmkNqi0hGfub1+4us3Yq4Ua175i6gtWvjXsfvhsxdqCBy+eHd7Pg6GMp3aqRvKDoD8k+rYsJQu1Guw3x6xhsbbfXhx2E2ys9YAIA/+XNAJoxJkU/+HJBj8mrXhPkTrQgsbDgvW/LgXir8SRB3Ua5bXmcANWckrKM+JOXc5ufSoc4buVJB3L/TWMOEFZFBKkc8YKwGC8M4iW8ChNi12eiKHaACzU5pfaLXJmcAXj9/chmKg8wWOyLFsLtwGQwAqlxrowk+RIWW87OI7yDMD6zPtqhqEJ6t1IibT2kUtDr4uUfH2uCeYWt00+7JHuy2VSXWhGuNr7x5OoVTa6LsPQB8Fk/3ROb2+boWqCjZz+AG5mPn0mMkhlhJkmilrVouUDlaVqvSIVc60Cfits4dgTp90JN9ezPv7K06eHeu3d0eUWMH3sVBU7XzriofCDjMw+FZBHh+wA5VQa8ls+uzSZrG2zT5SDVQPsZ4E2amtk+hPeCLCUqmTAPirBsVRmAOTds37HzFp+05I3tB0l8+CB4gOaH7gU4OCt7faDmIIrkjBJELgv7xz01bZ46ggkTlp+Rhxo8iU4VBf23Y7ibUcKovbMe6AyJo34Z8FtDU+UHu+b5KFm3OnoOOy6eO7TuPBAKIgxvfm50CDKDkAGoChmSO9HlzB1zO55pgL76+NL50y8Lm+NI1B4HLG67JNthjADquGh7wSRukKUJAIwlYhU+c2rnQqJiavZEZqgqFRV8YNA3ds93zolxXZ/hw7pnDVayA8KwmN2PqSm4toI5Fk7XQhxJUGaxwfoZQbYtwmjyBI260xZuTI8vZcetUhWPBblnZoVbJJahIQYWAnFTMy9iGIqbdE3liZJIwRnRtAAcIQwDVtgi42GE3C2A+bn9GaKozJXBt7m+fwXPQYpmnzAaZ+qFgR88wvUBN/HtUpj3X1JbCBp/E6KwHUUgH5QieYAA9TlwQDtSoyTBDT0/v4BONKDWq7QwAwyh/CtTo35i+3GL69EV/Z272tW+xJ0kasYZOvzPl4sVHHVxZMWsEANpqhvL5iaa1N1acpIkqHcdgVnoM8io000Y5J1NEfu1BM1ES1o32p7FSPqKebk1XdRIlY1T0Rzg7kdGXaTpoB3BSaCNIFh9d+TN8/98HywNAkYOwZlGnJGJMWiP7GZZPMNJCGvs1wk/oLTjpJBhj1fx6gqYaLwl7kNJ1UE1JAfTpFyHdMgoVASzZQV47H9pnJSOMFFqW42lQqkqubl4Byp//9w3rkaVefWuBvWPJx0cf/1EW3pUje7TSy+Nu9r3cdWS/3vL8nbGLSHkIx3eO/S5Z/7UEDe3nnrG1+xaYNV0AIiPG/xeRIlcPlGgLiMnW95ePDvNUJAOHuqXAHw8a71bnW/8GAPBKQ0AXsOMFjg/ZcN7JucnjGZZjc/UoaQLb/uj2ig7P63ZH9ADsp0l0Mv5nEwCdxF/QPpBByr+GoBHJSgA5uYZo1Up8Z3wAKAqgTAHUX0BbDKcy0QRYs190hTMAxSElNWPb9ic/IUlYxZ2ZzhWg00PQ34YYj3RI0JN+BO/OpEfCXx0LELvGhXQY1ouLTY+j5pP+A8Pgco4arTgYD/Ztmq1J0HSP42tIlg1+HUHDGQCUDjwOmrqh6lm0w19EtQhhw2Hjx94XNPXRKCMLM2mA+QQPoFLRi3/zZwC+i0fDcBvgeQR9qrR7Ur3hia8RA3g3jivxpvS+/iNs2Jm+bTWxTtCwoxsl2ubeoUKGx8pEm/86SpqG/asEQDapcI4MTyNfHICZaaJ29rFp265t2/AECzr7vPn/Dz/4KoCAfKWPELwO117zp/bHjjarVZPbPFS2e+DjaOdKvWzzeArl/yVj3K+tyS1PcP3IF3kbUwYw+DRv/z+85wDM2PwqAE3CJ0Ymzq8MZiUXYtdX8uBIYbR6cK+Ip/i9g5Tdb4yf5tkWSXv2B7+QrStRnddAgAJLFYrdip7ud5hBIajXe8HRmAebElNlDOR8spV+eXzRotOazGTcaB8aDd1C46kmFhm2gKsL4a2j3z5NXrTP6/wb5BE+d6GS58QgdLvdpByGWLc5AK2lEBfMPFVB6D/M88ZkyJU9xCZmY4oZTOEDN/klaOh50e1lJlra/Cjeuev25kfMvVPDVWdD5stpk8OimNlOFrasrMldZwpvpmFcgub5MQhn+oNyN9sbSP6dhifH6ul+h38/bzlvRgVsFyZJAlN13OLS5JegmdpGkieZvk9D3xA/JeuVtT8KBOgDBgtOsKLMyL4Sbr1Se20ibzbZIAcAUKYjtUXysGu3xnhEeZkWogDZJ2+IOUahstkzrBrxG4gaXn3n4MV9556h6e6O+PHYnJQuELRgLltY2bq5iq2OegKs2U9rlzxUO+NJT2VTguTR2tgN1Uezokx+CZoziPZM39/v0bLWRrTjbh7sbffKmbqI9oZd43XX+xATaM5cHMogrouIZBVYXDB5HIpdn7k1yr7EcQkFUtFxfmwp6xOQXLWhRzFN8zFp86ck10eIjGIOwl6S55N1eU0hhyoGW4+P4dQWTy/KHfJveiNrNgrqJtriEYOGRhxEVfR4N/Z3r1XR449inr+2FZPlTk/8D+JemQfXqigUuRdES1YFsW/dRzG1dalPcP/xsdzwk1gXtTcSJzvFZM4dH2Orl2OgGSf/ArADcRAZq3gk+TEl4G0L+KcCGqXdOSql/jq1TNeSEfk9ANhZTZskCgrC9egTFc1tE4J//DjKopdU4NcqCF243adaB1p1SCX5MIrCjaDnNH8cyRTJbzad7Kpo6yn943KwJ/GT3Qti06NtmTmb0oU923AKm7CNauuHixsNSJvhrqR9AUXg0d/tWYv9PXagUe0eEte+TW7/zMM9CxaX1E8L1wZXFIHHvuIL1VXKjaWJkeMyWBAk3SyFUksNZkZ1dUkraBXuKqWIVagfgcrcaburtS5zpwlkd9/o/lwrDYiJ9UE9+idWplmb9OFMnWkh5kLZG7WZulAjgxwxlECjSXljjBZR9guJ7RcBE0ZgW/uBGJqhgv6Dg+4VWhgQBjnANecfKtVOjhxFsfwUqgFoc7X9r/hCD5PSfiUjoKlmdAxmki7cQBHR43uDwUQtZice7QHI3QGjVwAQi3sNkMEStBQaENOhqWoKTiauyHMoj2eXtdiNRYId6CDys9zpmFDOEOp1DvqSumUqN6LQmt1bsgqo20qsDfqAZFvzy2TvqSAUJhcsy2YBqGqFOI8Aa1ynZ81MDygxvFWuLy5k2yuyCtW5QTYD167qdkK72iS8SxHW92ZuyRddXlwywsKBbbszSI82t/HiOOpCBpnGt1az7FCvBXFUAvDdVe/vgEDWEQQPOF/qtzQf0OdU6S7A7sW2GcpZAtPP4zEb98RUcU9M/VHSF8rVfBLK2mc9svX7QTyXobP08INOspOreC518OJQLG3HpPbsMOqTtdtJpJPcSyJ/rwD0cp9sFYeS2SpOdkyQaDH4efxyHr1hZ+O5rAiWe9hcfTWUQs0koZVBpWLC3jAp31fxnPmCQVPbgfK+NUqfru+l5sgd6E6/v/gGBPdSyOa4nFEAIFu9EsDL/Afg0fYjNmtp2UJwpNXLBIAeATb/DbAZZoOw6HPU3UrKKwmBsp8lfYBe6BVx+Tde8lgj6O8gSH5aLSaPuxsKsY+AtzsLKIGgV8TJZ3EXcX8m7oK6BeJkyfkUz1XJpguSnyodC3T9i+gfyQuh46vv6bhPjqD7D8Mq6UPXZqhiHztB8hDe8qMvfAJyB/03rV2Ee9moW+qBdqW8JImXsAzH96nOxjynDO3/vwC3Sc7enmvUR7urNNwCNSV4RSnhOQ0V00OAcf6C/niC0vekLMMRbW+/O/zUl1XEx+s05WCFlB3cDl/o3vVWos/69TrcC3W63P+RppoYWms9A4Q+a6pAO8Viv6CyqB1UnS5HP1/Ktm73PupmjpVW0VLq4FD+bCXaDhESsDlMoiUIoBH4Hg2ThVVXaw3tzyT1vcU4HII2XQ2lu6/4O/RPwAMkyC0AgrvpoMGE0jTK21PRchL3ACQs2LBjiqyTYd/nNrXSVQx2s4htLryrvX7A7hUAwbx1r9tBlz5X0RwDcbl5AbAoOamVD0+z3R0BFo2ekBM0rf1PTr4/C3431rDvJvrvywe/iKOPr33/h/D+G3nY+SPSVi1sUR6F3ZKgracBwP6P3/0WofxzIICsdf4omvvp33Z+X/sf/hjAbFT+ZAOz37U/TJQis0CQh//z8F+9P+pi4KKPw+y9AoE2XXrB/+kP/qs3NCA7/1Z9w6qFr/A/ibM3VaS+rkS9l601Dhil4oXNpj62CpKkSfZWdwhuIJNpTyYXlmxPamA9/9R1mCD8ePclUmJYcmG/zIrrJs8hzh/kwnRCQGnUbsXrlYckUfzyBhDNrQOASvbGpigI9yEc08l2mdcDMgdAJTKpsKl4byP2jVO3N48HTdy1DWG+Ew2A2DcjP82o45LTPFwofj+SIoEAHTC0DAMHS9p3UJpntK4AkKkIwR1pEzw1b1+1Gmq+X0RUaTtMUEEvkSiyXfocXtdUo+bVPKu36P+oAqm01cE/+FlkKw0guFOr2gs0X/unQI3NCPSGWjNpMykKSbIA5xyggiSOl0YlyhzL+oQ/xVo3M7AQzmqeSfdckJK4bG64Y1PfuMznrLS5y3yb2qEvOfyUTthGgjcGQEA8009VrkLJtSJbabIqfq1wneTxBmnJveQhVaPWpUHQfxBQm9+/ImtFyKxC4SqUXIX7bjCllslapW3lJX7t2kt75Pw8ij9V8TVbeXFdqFBytX9pvykCv9wteUi20vFVU4XRXB5JE7AM3u5+iKA/9+DGJ9ZjrfmDd8jCi7s5yP7yP6sgStP2i0rbF3SbgOqAzp0yA1QS5lpYnJ7bWlZeQkx/5yXIVZDs5YrSiD4HeLYlICgSp5WUfuF5/qbTfy8QrghQi/M7v5AqIHdtqr66ShCQdU0VQ0WAVAJQRYA4FdbF/nY8XXVMA6WWdrJ0vdmb/Pmk3yV5lxwQJcl+MTPdl4mqxGItPDHiIAbhVgafM0BsWZHLwMpayQAha8VIlSL2XXYCg4eCkBysxSvRgxxiAIYFrFUSzFVwwSdNhW1NB84Yuxs+GLlbVDC3Kab11JhDHhsVzfk5Q3lRrQ8uDYutbz/2Pdrav+zBpW2jzUXkU2EBF73oYK6H7Z49i87tueL1TvK4eOuTVt8Peju/6A1f/g/D8NMmyUvV/KKiTw7yBElptUdDie7Qe6+CWFAPVhIOuhlYxT57nf6nW6/4UP4vx7ZSpd1nv9Pdr/xEv6R2SZVWjwGn/WIK754DpHFE8eS+6xp/pG+gG1eR5mlzoTkF7aWth0Z2/2X/tgLzPWA56Y9l+3Zug9X6cb40bpOtLMhBw8COusgzwAIL2CCYq4sn/S6VhOXf4nonnVmpf9TXVP7Nir85q2d7g77/Saen/LV56zDzduPN925reG/5TU1Iu/5HxWLPri72WN5fmUt3V6QtFgmRbGmwe0eX7+u5e9zpz727TLochq6+v0I8T/rWvZ5lNJ+WtQKAd7u5rLp2j4bLYfk3t+qtpY9WZmhmxV8rgFmAN4vX7XAOrikdpxxXwLpZ8gOaGwZd4hktoJBqr+3FSvThq1lhK8BJVrwKRQo89JNuVrpFLfkt1HZXI9T92fj/BHxNTaUK1a2HQRdKabzeZXrxP1Zt+F1SVxL4ms+nkaJif6tri8gfdJKmyK3z2yK9g07XEQDrLbMVp/oQFi+czgfLyGhv0D5HM9++HWsk7HDPi/vJ+B3N9PnAZqbFEKxhA4jpkBQhyvdv+4NFfxWdFcggJtncwHIoaScU09nbpr3hjW797hNKdN60u15S7/3Wcl0kIT34+R3xP+7V9oMkqj9Ogr3yhXDTu7O8J/cAJIl+uZMQfSAAdpzd+E5/j6+vcDlzu+bPln35YJS6fH+lnLmD2r1Kvktu1+Xv6u7alTeqvWGi489XfENR+NBLevXebyVSFwCWb8NvPm2z4TeWst3evcX+VxL16Pbtui6AWez8QLZR/u0fLzgtW5r5q2886PwObBoEmph0F+JCBkIS1cSw7HXfwd5FHqjyB85d//3aaeYtF4d/5c8sa7vag2S/+Fdd7TQCQLZ+z3fKYy2a2Ne+iu87hE5DidIbr/t/B0h5H2/CvVG7Uyp0BvG1mV65lewN+6Hd6gKydW1IgFR769FSRYAM4pCzAbyYYDc/Sw5YA09GzWA/XBfHSdwDVAJxH+h3Jm+o8/bagSHRuSN5hM15qjHfq99fkc3t5Wt8/aV7EiyTxfXuXqk6y73aLfZqzD/+rP/QS3o7J3ZXUIryqAsO4hdqb6nj59D1MPkYQLBkop8lqbhXtF9F9UyoBBQvbF/tLGz1V/NRfx2rw8h6FNde+Pdzh8pyaqO7X+mEXlwPk9/6g3XoynfduaL/MzDgNLyIQf8gXgRARf52BACynWRDyuMPwvTGoz53ENdepASzwIB2ATP0+WoyJGNu9tebTPXwl/Vd7+0QcEs/eQF67673dljsAsv92gEaBCCrFHvJVmhnepV7kctZvtYbNv3stc7W578GeEnf5DeiWDuvvqve8V2UONHl/c5NqeLtqCmMoKGEg4futEBCEP48eRgGL+0m5A8ToJ65+vESUO4+Uira6gHWJQTfOhUvVKF8FMt07QgF6WhnDFotJrgjXOlTYj2V5MW8CXof1znq7Ui3xpGCCUJY4xD1jFShCcLPSEPr0JQnMyMq6zuq1165OvPgt34H2X2eKdS1zfV/HIT16rdpb42Lj/pQ/tqV1wB4tPm3VxV4wScHaEDP3X2d6OFnX/XXrvz+/+psLiO3DAGoH/yub7K88tc+/y//77X78i/NHzgUWHjp3muDyjioubuufJ1nCICnnWgAsmf6tGW0Imgo2dy6SjyjlcDTzQ7hXGi9JFnIeStJugDEaV2bQUUQphJKs8kdOaggWTIO8Z1+CECRNcMkWciDJOnmwFweJH0CYKqAbJorUnGyYPI8WF4y2mbrFQ06yXJf22xdzRVx0rMGUIt3+oB1DHVKmTmloQNSCPwsZwObQ9scJgegyebKcsfPiog0yJqgD7JTupj3uXkqiFvNV62EpwYIC7EO5bqGNU5yKGn3V8kKDWb2ozodBHNZrgmaFY03Xz7CqPJirYHSgSyT2DSPeiHlKDcUDypwNnAOMupk7sDOQbXddHNAi2W4uOeoZNgq6quRLtl0IYLkcs9hz0F20g3AQYch1ZB15E4IZbodBVoBCtCNUy/aTAPdDwGwUn7pgMBnALP8oqtnBex+20QxMrM7uJWoDwFhRbzuFQqOjfsSwPYzpwHudOqBcwted3NLnBSw60ud2qgYc6aGzTYSJwKw08LWOkKMcmDNUr/OX2X7cY6sSNymsJtxfraQyJpzHRcEC3/rhKdTXDVB6Tp1GATlxjwy103dW01ZeV1u3KjT2W70AZD9LLhKyIoz+370WDlLd0oDLudFEPvLr6PT/8DrMfmVBogB4auIaNMp6y1VYmb/YBckyncRn0TGTTBcGFRQ8RVUnStu1mkX2A/mFDp90X0f7FHVxQww4n8HXYLdmHMO6CwRWAX6H5XmfKZzBWTdV9FZGACA6raJSoXkM+j8ClBhBdCuV3/gg1SyHpJH6NxhXe5eBQQwrm78AB847a/HwDJ9qjpXgEyVNTBbPhKIeUk252xaS+YK7ZPku+s2e82uS5297LEZVC+sV49QD16CZCTGSLaH2onNAZjNOZSDV0zTADvTNWzR2anTOceOBzYlyXLJBmSLmUdOzMsmRe28T3km5Z8R2UGhJCPUZW7TnXr9dDoXe10AinKuwPk8rIfHDTD2tsAVmfsxtPOAMr9GUPQMI+eqZXa0xg89VAp69wBpDiCoeDDqoEt+RhGdVKAGObTeUXHw8IVl7+E8WIkKSbCo/71323dg5yU6XqiWvQ8BzLk3rhDraG8LUN6y59hb1g9edTZ/ZXnogrAC4q/bAlAqCZLP2jDCbrX4KtP/05Yw0SHBLaxs9HUyHCZqs6WYCl/zHjcPxQw5pUmGt8NH1WLnH38ZVXtKMJuJQDalzsSiFsOSCkmuymLmnqpFMsGeHeTDEpJ72Z5ISmJyj0qwc1lZAPWAqSx2hWzROLyIea2WTWAPZg4pcVnAENkCAsnqvfWkHGCPvVQMkR1AbEpgt5NTOZOeLhfq7ehjsV6CwUG+sRvLPrZdbsvKmZtALJvPLgZap7tLA7eorwhKs1v/7DWtaG9X923D8M1yBf5q7aAiajLgdJG/cQJovKQuN3oAYmteWKrzGQCmF3Jtlkr5YGmHHTECmpsbvF3nAris13V7w/ABADhv4Seyfqt0SlNmlui9z73woUQtQCPopmgOQ8wS/bvfcwA7duV26NwLHqkAWsyKtYO38SmA2vS6D4gBu93fsUUk9daStZ+v4KFZ0h8KMJu2GfXpiLk1KrleZgCwBkCVTap9vdb82W/A1TC9ynL0F8b+kQLAXjpex90217vuMJDmGs1X1WtjH5nCqXL1Y5gw7JvdQxwcaR5+HjYAavqfiHp2kkY2v6I0EFzPofSM8Fd1uf3GttfPPkIc7MxqpzfMrR5kGHV2PnvZTzvaO4Ef47K/JjHbtc1zXeezq/W62oGktGCQ3S3N2uPMDhiytiO8u9qQpQZEtrhLmQBSrz0c7G3OlcWb2Uz049V6MDOHDPnXGj/N2qaU99za4717DtlqXXz22Kk17FS122G369f15g6XVS357KpYAMjSOhMAmX5szGrPZtuP853ParHbzXfPHgmVShsxPYj2yviLNmQ6XkNQEY8FRA9FRpvzZWxU0SejaGs7egy770mkM48e2VRd07vHEBnFURUcKCeSOX6W5WnYRaULanPlDbXB1kn20YKoyH6kdG1e8aMMJg9863XrfB6ceXMBnUCNaMpoZq2D19R0F8DeewsFNjPBg50cm4A8eHBAutt776Bsxt57ANas6UABm6Zu3mirbtXNiWvAavNmMZIMaqEAjOA9ANgEYBpiafmDlj764KGD3cmBB+0JmRzhCPPRiOlkvk/jCFM0qbE2xDs+nkIkfHhUss2jb56hGxZX3U/FBAu0PRZaeI20tLEw0v4njRIhDuXWs6Mi2wHPG1iPbN4ZiF3ndZTbPkRYUrLry7VAbBqKreo6rwickaITTG4VQnJtg9qrFataOc0A/K0wVz6czqnyHRCQ5Mq2zgGt/Ha4eYaVITE9eaDmKlEEcXXrEgpICmItFTFUraSh84ri5vKuuayvWNWNla781vLSjpzONWun64pUXfnqvBmW+sQA/VRHtnd0HZVmmvaadXHr0+Awu02HbWDMReE8mHaBTtjsXvSMUOOyPTcUsEa5FVlxVNSurrKKhLd8lFuKxKJe7Ynd7sl6JJRXfnUSaMSgDQq19j83EjSHOIDb6t3WjjkHGHa/qHfDl3UqlXqwT6C1OweRJAYDfHDpictb28R6RtXA97dQhgODmxvjfZF+HtColewioLHHtRkKIpk2D2bP3KriBW9cOfA5uBOwmwEkf+P2TG0E6NzuPnRYnLerz0zS2Da+NNom9gNOSPfH6rR5mZ2n6fOZlaydu2NFYc2z+pozg0ZzsLzsj+/Mynf7nDDluxP5XqNEBFATmgbv882Ut7xwckLQoRLoyuSiY2wyGCIMsGOzFcl7rsOos60Im4XruMiVA3FBMKef5VppsCKeYM6NkjlG2p+4A2q9omcLnOpZ6v3nA00QQqqwCl0QxDLweuWWDiGVP0DkGwcVEcQ46IYcpCJCuRWRmCqizMVkPYLNY38QhI4AlMPQOqhIi/2IKgG83mnhRZvb3NXp3rBG6YZmz9kctQGnXRLDgXksJiXJHCQrxeYzGVDKMy68LjwpREYv2x104t1nzRmXLySh4yygCZZDP9ud2ybRYWfODZPN7STy7fY1M0z8egMq7kIkd3FvMwcQ90N5MLtCtv554u8V8UI224VFMrceJHkIYOfnSZmrmSSUB9smzJ1K+r55orUj2Y4d8DCTysLyMKvZlDwUhzolKcRm1qmUxIlIBhjfpudYJ3vmHpj/fzvOABoVJ13Un7/0UQgJX7k62I12oiSE/1nkefG1jJyKehDZoCCp7wFelJBkryaI+OP42kOK37BXEljbeQ1epPoAfhokD7W+npBsihduVp2kB7L3nvRcO9/VDOHG/B/4Ynyn9hwkAwArDFCqGbAWWgpVqzMnDrFd77VVlvkSH8c7Is8gaOIlY5witWRzp6KuI8ShNbkiqDAgB3hiquTrOtAhAUHiGzOMauP1nXqbPgtC6DoPQk0KWkzlGxdpTdt93xinoiCkKLJ5HNGTE8laK0D5zavmv1HEiAHk7WZA7CCOzyouxA7aZPq72fqlqLmopNFRuVbJHwI2de71KupCRfXaVv27QOg7rQTYW43fjn8e5rq7oaLu5j3a7T7YGH5tSd7vqIUCsKvfaSzjvfT6iym/yVq/0n14HzZYyLWOrv1gO+jdddO1RziWjj9mip93wQ0R3BLkbpYaJ5cIuZCkUaqbmYYqL+yQRxoqLH9UWmAuqhvOjzP3tnTlW0WkAn8zzwLf2NzrktNh3QSiaVRgH4MqzDVFC2tsOJSClLbrn64H+iJZLGHUvXBAaS0dbBaSmvTd/BIfF92etM9NZf8gTrrgoAtFbYMIzS5sa3M70k3hL10XFlrEsgJcqAU0ity1TF/lm4oUb1uGFtZaMzt+ckFLDU1QBK01NQUwlY7aFjQamIl7SmutFQFa67aN7VmPQTpYS7NsQJfwuOj2dNAOJ4zFoq66+3uAR+y8pXy36b0YSpHoti8omCFOI/9awB0gSBb+7iv7F9TCnn6BxUEpYY8gzucnK64MHik2UAsFIiPMgRUmJwylox1pfZ2BxXndaXVGVA/WjpMz7qVLyJzPI5wbcai3dFs4Ahhq3W3bfBAkoFBFP1YTokxUl+cBrbL8K5CW3KQpUvpzUlCV1qGiUZbCiajRXo+1DDoLRQhYO/uWbAYRoUREGRYpK0Lh+UUAzh9QFPLm9oo0Wu1Zg0qqTDcAgO+vTLwzt+ouleMzgEaJ003xIrPmqjf3zE0Imjaale7MBkHlAbqiT3TQ74SKoAkQTVr7jnhIm07BrpfF7/1O2HAiPR1VHf2x9snNhF6v04XWc08m5Qb9QTxngmSYADvvJz3x3497YobxQq3ihcdKE+KQhIuFvJN063o29svzzEqZ7Zi29o+6NS6D7qWXzpszSRquovWm4qSwB5iVGkW05Gqgd23QtsFSK/6HYVZUry1U1lvcBiu9pWsHqRbeu06f2/ewxZq01AAqnRmnedivghkyztMff3VpK3hS71NRUR6/HF4J1+PalZ2+7yVFQFVigmSzit748KMoKj/SWjAkFfdQQ8VXR+k/Zzuy0UYFwgFqZDVLzSVmzgIa4TcSJwB0HOeAKb4m/MbtQgAt7/3sf9AA9O14rnh980dvXvUdbyUVqmEy07cFZDgKzfrsJbNSAQjD7N9897+ut5Y9bPn/4YNv/P7/cjOZX/rwNPmvw18QJHU28tOZpS72BishoD2CqrTTH6RJmXcQ9OwArP1T8glO9w5rpUelsuRuluaXguZMirAxYeJ2PgfUsgCo8z+QNFycf/wLaHHiNHkSJDTYElezomLQX7mNu+tLif/AiZTsXFOG21SJMgUAhZxYzZn+sgwF4pTdiOdrc5qdW2kCxK57b5bpbE+DTR9wugunNOVzpUvs4MbVwF9LwW9KpS4Ur2SVEqFFTWoG65e709kkTZ1RRJu7L8o6IPZXdZk7m/b9zTqXgZC56u9yJdkAlh3nQJ1RaO3Q72aGct59xPbx7otNy+F64GBzKlnyXFLcMmIZ1tUZ+Wl+qrwL4KCC/pb+ZCMq9GdKk3vFaS2AFl6gj1r/gBFX6drpi8WV2WmFLgHATpaZS8yc1XoawIrxdspVElaPnanZkCVb7VQ7udr8FLy5J5zNpKUrVyunMsnEfiSZNbup8x7nm/Vwx0EysjKAZDs2LXm4Wlb5G2lh8yIYlI79UwUNOCQAsShhiKLPgn7trvM1LZX+zGe0oFHsHLRm9xpdMGycEdRtAnbuDQb5ZTTqrKCR1MJ6ghpgVSPbY0lDWM+vBGL8AsYKOyUWRizEOpIcKTGrjJXUA1HiABlYyQHjFyyoDSuu6owKpGUBmaJOLAe0z0thAYKZxw6iNHcQqKaOpmt9OvOkoOnChUhAlFA5SDO+xMzZQdMuKY81aDUjLoG1LeV5v2aFgwXAdtQhze5XHqXmfAuIQRAC3LZRm8Y0qV0ISJpXNzQUHMqPrgEcdbMOoPujokGiSTut/fmX1UXpnrZSCkuDNBtcwuU8zj33VNoGTl7GwZ7J/yb5rRpSrsasux16eIUHCwRx5KA0u5FkcUprrX2rarp4S6iMqE4H5lKfeW6audetI236J18BAIm71p/x+VVhpSFuQaAo21imkXhIFIaSDt/R2l087QBldomZ5wg0WDvj+aa4CgC5WUo8614Fuy7EWedAH5rO10YpC93l+gPZ+WWhL36HXJG1lyHv5wk0JxYqPSaSkYt1NnuMHIxsENammH9RTO253ZechXViCzFOxNlUCDCV2D33VEpUF5dYeZ5AcwY+Zp3l1Z7N9oyUgCErJg92TFgrO9xjI3lpAsNZjWyHMyEpdng7rJ9O++1LqBwc/x/xNwwpADg1rgAAAABJRU5ErkJggg==">
+  </div>
+</header>
+
+<div id="avisoDemo" class="aviso-demo" hidden>
+  <b>Modo demonstração:</b> nenhuma resposta é enviada. O progresso fica salvo só neste navegador. Para coletar respostas, preencha <code>SCRIPT_URL</code> no início do arquivo.
+</div>
+
+<nav class="barra" id="barra" hidden aria-label="Progresso">
+  <div class="conteudo">
+    <div class="rotulo-secao" id="rotuloSecao"></div>
+    <div class="passos" id="passos"></div>
+    <div class="estado" id="estado" role="status" aria-live="polite"></div>
+  </div>
+</nav>
+
+<main id="app">
+  <div class="tela" id="telaCarregando"><p>Carregando…</p></div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const CFG = window.CONFIG || {};
+const SCRIPT_URL = (CFG.SCRIPT_URL || "").trim();
+const DEMO = !SCRIPT_URL;
+
+/* ---------------------------------------------------------------
+   Conteúdo do instrumento
+   --------------------------------------------------------------- */
+const CRITERIOS = [
+  ["clareza","Clareza"],["coerencia","Coerência teórica"],["relevancia","Relevância"],
+  ["completude","Completude"],["aplicabilidade","Aplicabilidade"]
+];
+const COR = {
+  verde:{bg:"#E2EFD9",bd:"#538135"}, azul:{bg:"#DEEAF6",bd:"#2E74B5"},
+  amar:{bg:"#FFF2CC",bd:"#BF8F00"}, roxo:{bg:"#CEB8EE",bd:"#7030A0"},
+  verm:{bg:"#FBE4E4",bd:"#C00000"}
+};
+const PRINC = [
+ ["P1","Fronteiras Claras e Regras Explícitas","Camada 1 — Círculo Mágico","Eixo","Contexto","verde","O jogo deve estabelecer fronteiras nítidas entre o espaço lúdico e o mundo ordinário, com regras explícitas e consistentes que definem o que é permitido, proibido e esperado."],
+ ["P2","Segurança Psicológica para Experimentação","Camada 1 — Círculo Mágico","Eixo","Contexto","verde","O ambiente deve permitir que o aprendiz cometa erros sem consequências reais, promovendo experimentação ativa e redução da ansiedade de desempenho."],
+ ["P3","Progressão Pedagógica Deliberada","Camada 2 — Eventos de Gagné","Eixo","Estrutura","azul","A sequência de desafios deve seguir uma hierarquia de aprendizagem coerente, garantindo que pré-requisitos cognitivos sejam atendidos antes da introdução de novos conceitos."],
+ ["P4","Scaffolding Adaptativo e Gradual","Camada 2 — Eventos de Gagné","Eixo","Estrutura","azul","O suporte pedagógico deve ser ajustado dinamicamente ao desempenho e ao perfil do aprendiz, sendo gradualmente retirado à medida que a autonomia aumenta (fading)."],
+ ["P5","Equilíbrio entre Desafio, Fantasia e Curiosidade","Camada 3 — Pilares de Malone","Eixo","Energia","amar","As mecânicas de jogo devem equilibrar os três pilares de Malone (1981), evitando sobrecarga cognitiva e mantendo o aprendiz na zona de desenvolvimento proximal."],
+ ["P6","Feedback Multinível e Multitemporal","Camada 4 — Hattie & Timperley","Eixo","Regulação","roxo","O feedback deve operar nos quatro níveis de Hattie & Timperley (tarefa, processo, autorregulação, self) e nas três dimensões temporais (feed up, feed back, feed forward), priorizando os níveis de processo e autorregulação."],
+ ["P7","Transparência e Controle do Aprendiz","Camada 4 — Hattie & Timperley","Eixo","Regulação","roxo","O sistema deve tornar visíveis os objetivos de aprendizagem, os critérios de sucesso e o progresso individual, permitindo que o aprendiz exerça controle sobre sua trajetória."],
+ ["P8","Transferência Explícita para Contextos Autênticos","Transversal (Camada 1 — Círculo Mágico)","Eixo","Transferência","verde","O jogo deve incluir oportunidades deliberadas de aplicação do conhecimento em contextos que simulem situações reais de programação ou resolução de problemas computacionais."],
+ ["E1","Representação Diversa","Camada 1 — Círculo Mágico","Eixo PLACE","Contexto","verm","Personagens protagonistas devem representar diversidade de gênero, etnia e origem sociocultural. A representação não deve ser tokenista (um personagem feminino como exceção), mas sistêmica."],
+ ["E2","Narrativas de Competência","Camada 3 — Pilares de Malone (Fantasia)","Eixo PLACE","Energia","verm","As narrativas devem apresentar personagens femininas como agentes competentes que resolvem problemas tecnológicos, não como auxiliares ou beneficiárias da competência masculina."],
+ ["E3","Mecânicas Colaborativas como Alternativa","Camada 1 — Círculo Mágico","Eixo PLACE","Contexto","verm","Oferecer mecânicas colaborativas como alternativa às mecânicas competitivas, especialmente em contextos de avaliação. Colaboração reduz ansiedade de desempenho e promove aprendizagem por modelagem."],
+ ["E4","Feedback de Esforço","Camada 4 — Ciclo de Hattie & Timperley","Eixo PLACE","Regulação","verm","O sistema de feedback deve consistentemente atribuir o sucesso ao esforço e à estratégia (“Você resolveu este problema porque usou decomposição de forma eficaz”), não à aptidão (“Você é muito boa nisso”)."],
+ ["E5","Calibração Individual do Desafio","Camada 2 — Eventos de Gagné (scaffolding)","Eixo PLACE","Estrutura","verm","O sistema de dificuldade adaptativa deve ser calibrado ao histórico individual de cada jogadora, não a uma curva média que pode sistematicamente desfavorecer aprendizes com menor exposição prévia."],
+ ["E6","Privacidade do Desempenho","Camada 4 — Ciclo de Hattie & Timperley","Eixo PLACE","Regulação","verm","Indicadores de desempenho devem ser privados por padrão, visíveis apenas para o próprio jogador. Comparação pública de desempenho ativa ameaça de estereótipo e inibe a participação."]
+];
+
+const ESCALA_PRINC = [["1","Não relevante ou inadequado. O item necessita de revisão substancial."],["2","Pouco relevante. O item necessita de revisão significativa antes de ser utilizado."],["3","Relevante, porém requer pequenos ajustes ou refinamentos."],["4","Muito relevante e adequado, não necessitando de modificações."]];
+const ESCALA_ARQ = [["1","Não relevante ou inadequado"],["2","Necessita de revisão significativa"],["3","Adequado, porém requer pequenos ajustes"],["4","Adequado sem necessidade de revisão"]];
+const ESCALA_ART = [["1","Não adequado"],["2","Necessita de revisão significativa"],["3","Adequado, porém requer pequenos ajustes"],["4","Adequado sem necessidade de revisão"]];
+
+function legenda(esc){return '<div class="legenda">'+esc.map(e=>'<div><b>'+e[0]+'</b><span>'+e[1]+'</span></div>').join("")+'</div>';}
+function principio(p){return {tipo:"principio",p:p};}
+function matriz(id,titulo,linhas){return {tipo:"matriz",id:id,titulo:titulo,linhas:linhas.map((t,i)=>[id+"_"+(i+1),t])};}
+function aberta(id,enun,obrig){return {tipo:"texto_longo",id:id,enun:enun,obrig:!!obrig};}
+
+const SECOES = [
+ { id:"perfil", titulo:"Apresentação e Perfil do Especialista", curto:"Perfil", cor:"var(--azul)",
+   intro:`<p>Prezado(a) Especialista,</p>
+<p>Você está sendo convidado(a) a participar do procedimento de avaliação de conteúdo do <b>Modelo PLACE</b> (<i>Pedagogical Layers for Adaptive and Contextual Engagement</i>), desenvolvido no âmbito de uma pesquisa de mestrado do Programa de Pós-Graduação em Ciência da Computação do Instituto de Informática da Universidade Federal de Goiás.</p>
+<p>O Modelo PLACE propõe uma arquitetura em camadas para orientar o design de feedback adaptativo em jogos sérios destinados ao desenvolvimento do pensamento computacional, integrando princípios de aprendizagem, feedback pedagógico adaptativo e equidade de gênero. Neste procedimento, busca-se avaliar a consistência conceitual, a completude e a aplicabilidade do modelo a partir do julgamento de especialistas com experiência em áreas relacionadas ao tema.</p>
+<p>As informações coletadas serão utilizadas exclusivamente para fins científicos e tratadas de forma confidencial. Os resultados serão apresentados apenas de forma agregada, sem identificação individual dos participantes.</p>
+<h3 style="font-size:16px;margin-top:18px">Instruções de preenchimento e escala de avaliação</h3>
+${legenda(ESCALA_PRINC)}
+<ul style="margin-top:12px">
+<li>Conforme Polit e Beck (2006), as respostas 3 e 4 serão consideradas indicativas de adequação do item para o cálculo do Índice de Validade de Conteúdo (IVC).</li>
+<li>Sempre que atribuir pontuação 1 ou 2, descreva os motivos de sua avaliação no campo destinado aos comentários.</li>
+<li>Tempo estimado para conclusão: 60 a 90 minutos.</li>
+</ul>
+<div class="nota"><b>Você pode parar e continuar depois.</b> Suas respostas são salvas automaticamente. Para retomar, basta abrir novamente o seu link pessoal, em qualquer dispositivo.</div>
+__MATERIAIS__`,
+   itens:[
+    {tipo:"html", html:'<h3 style="font-size:18px">Perfil do Especialista</h3><p class="dica" style="margin:6px 0 0">Por favor, preencha as informações abaixo sobre sua formação e experiência.</p>'},
+    {tipo:"radio", id:"perfil_area", enun:"Área principal de atuação", obrig:true, outro:"perfil_area_outro",
+     opcoes:["Design de Jogos / Serious Games","Tecnologias Educacionais / Aprendizagem Digital","Ensino de Computação / Pensamento Computacional","Educação"]},
+    {tipo:"radio", id:"perfil_titulacao", enun:"Maior titulação acadêmica", obrig:true, opcoes:["Especialização","Mestrado","Doutorado","Pós-doutorado"]},
+    {tipo:"numero", id:"perfil_anos", enun:"Anos de experiência na área", obrig:true},
+    {tipo:"radio", id:"perfil_publicacoes", enun:"Possui publicações ou projetos relacionados ao tema do modelo?", obrig:true, opcoes:["Sim","Não"]}
+   ]},
+ { id:"s1a", titulo:"Seção I – Avaliação dos Princípios de Design", sub:"Bloco A: Princípios Gerais (P1–P8)", curto:"Seção I · Bloco A", cor:"var(--verde)",
+   intro:`<p><b>Objetivo:</b> avaliar a validade de conteúdo dos princípios que compõem o Modelo PLACE.</p>
+<p><b>Critérios de avaliação:</b></p>
+<ul>
+<li><b>Clareza:</b> o princípio está redigido de forma compreensível, objetiva e livre de ambiguidades?</li>
+<li><b>Coerência teórica:</b> o princípio é consistente com os referenciais teóricos que fundamentam o Modelo PLACE?</li>
+<li><b>Relevância:</b> o princípio é importante para atingir os objetivos do modelo?</li>
+<li><b>Completude:</b> o princípio contempla os elementos necessários para orientar decisões de design relacionadas ao aspecto que representa?</li>
+<li><b>Aplicabilidade:</b> o princípio pode ser utilizado como orientação prática no desenvolvimento de jogos sérios?</li>
+</ul>
+<p><b>Escala:</b></p>${legenda([["1","Não relevante / inadequado"],["2","Pouco relevante"],["3","Relevante (pequenos ajustes)"],["4","Muito relevante e adequado"]])}
+<div class="nota">Sempre que atribuir nota 1 ou 2, descreva os motivos no campo de comentários.</div>`,
+   itens: PRINC.slice(0,8).map(principio) },
+ { id:"s1b", titulo:"Seção I – Avaliação dos Princípios de Design", sub:"Bloco B: Equidade (E1–E6)", curto:"Seção I · Bloco B", cor:"var(--vermelho)",
+   intro:`<p>Os princípios desta seção têm caráter transversal e complementam os princípios gerais do modelo. Seu objetivo é orientar decisões de design que contribuam para ambientes de aprendizagem mais inclusivos, reduzindo barreiras historicamente associadas à participação feminina na Computação.</p>
+<p><b>Escala:</b></p>${legenda([["1","Não relevante / inadequado"],["2","Pouco relevante"],["3","Relevante (pequenos ajustes)"],["4","Muito relevante e adequado"]])}
+<div class="nota">Sempre que atribuir nota 1 ou 2, descreva os motivos no campo de comentários.</div>`,
+   itens: PRINC.slice(8).map(principio) },
+ { id:"s1c", titulo:"Seção I – Avaliação dos Princípios de Design", sub:"Bloco C: Comentários Gerais sobre os Princípios", curto:"Seção I · Bloco C", cor:"var(--verde)",
+   intro:`<p>Após concluir a avaliação de todos os princípios, responda às questões a seguir.</p>`,
+   itens:[
+    aberta("s1c_q1","Q1 – Na sua avaliação, quais princípios apresentam maior potencial para orientar o desenvolvimento de jogos sérios voltados ao pensamento computacional?"),
+    aberta("s1c_q2","Q2 – Existe algum princípio cuja redação possa ser aprimorada para aumentar sua clareza ou aplicabilidade? Em caso afirmativo, indique qual(is) e apresente sua sugestão."),
+    aberta("s1c_q3","Q3 – Existe algum princípio que você considera redundante, excessivamente abrangente ou insuficientemente definido? Justifique."),
+    aberta("s1c_q4","Q4 – Há algum princípio que, em sua opinião, deveria ser incluído no Modelo PLACE para torná-lo mais completo? Descreva sua proposta e justifique.")
+   ]},
+ { id:"s2", titulo:"Seção II – Avaliação da Arquitetura do Modelo PLACE", curto:"Seção II", cor:"var(--azul)",
+   intro:`<p><b>Objetivo:</b> avaliar a arquitetura conceitual do Modelo PLACE como um sistema integrado, verificando se a organização das camadas, das dimensões transversais e dos princípios constitui um modelo coerente, consistente e potencialmente aplicável ao desenvolvimento de jogos sérios.</p><p><b>Escala:</b></p>${legenda(ESCALA_ARQ)}`,
+   itens:[
+    matriz("s2a","Bloco A – Organização da Arquitetura",["A organização em quatro camadas facilita a compreensão do modelo.","A sequência das camadas apresenta progressão lógica e coerente.","As funções atribuídas a cada camada são claramente diferenciadas.","Existe coerência entre as camadas e os princípios de design apresentados.","A arquitetura favorece a compreensão do processo de design de jogos sérios."]),
+    matriz("s2b","Bloco B – Integração Teórica",["A integração entre Huizinga/Salen & Zimmerman, Gagné, Malone e Hattie & Timperley é consistente.","Os referenciais teóricos se complementam adequadamente.","Não foram identificados conflitos conceituais relevantes entre os referenciais adotados.","Os princípios derivados refletem adequadamente seus referenciais teóricos."]),
+    matriz("s2c","Bloco C – Dimensões Transversais",["O tratamento do Pensamento Computacional como dimensão transversal é adequado.","O tratamento da Equidade de Gênero como dimensão transversal é adequado.","As dimensões transversais estão adequadamente integradas às quatro camadas.","As dimensões transversais ampliam o potencial de aplicação do modelo."]),
+    matriz("s2d","Bloco D – Consistência Interna",["Os princípios gerais apresentam coerência entre si.","Os princípios de equidade complementam os princípios gerais de maneira consistente.","Não há redundâncias significativas entre os princípios apresentados.","O modelo apresenta unidade conceitual.","A arquitetura proposta é suficientemente completa para orientar o design de jogos sérios."]),
+    {tipo:"html", cartao:true, html:'<h3 style="font-size:18px">Comentários sobre a Arquitetura</h3><p style="margin:6px 0 0">Após concluir a avaliação quantitativa, apresente suas considerações sobre a arquitetura do Modelo PLACE.</p>', grupo:"s2com"},
+    aberta("s2_q1","Q1 – Na sua avaliação, quais aspectos da arquitetura do modelo apresentam maior consistência?"),
+    aberta("s2_q2","Q2 – Existe alguma camada cuja função poderia ser reorganizada ou redefinida? Justifique."),
+    aberta("s2_q3","Q3 – Há algum conflito conceitual entre os referenciais teóricos utilizados? Caso positivo, descreva-o."),
+    aberta("s2_q4","Q4 – Que modificações você sugere para fortalecer a coerência da arquitetura do modelo?")
+   ]},
+ { id:"s3", titulo:"Seção III – Avaliação do Cenário Ilustrativo (AlgoQuest)", curto:"Seção III", cor:"var(--laranja)",
+   intro:`<p><b>Objetivo:</b> avaliar se o cenário ilustrativo AlgoQuest representa de maneira clara, coerente e suficiente a aplicação do Modelo PLACE. Ressalta-se que o objetivo não é analisar a qualidade do jogo em si, mas verificar se o cenário proposto constitui um exemplo adequado para demonstrar a operacionalização dos princípios e da arquitetura do modelo.</p><p><b>Escala:</b></p>${legenda(ESCALA_ARQ)}`,
+   itens:[
+    matriz("s3a","Bloco A – Representatividade do Modelo",["O cenário permite compreender como os princípios gerais do Modelo PLACE são aplicados.","O cenário evidencia adequadamente os princípios de equidade propostos pelo modelo.","As quatro camadas do modelo podem ser identificadas no cenário apresentado.","A relação entre narrativa, aprendizagem e feedback é claramente demonstrada.","O cenário representa adequadamente a arquitetura conceitual do Modelo PLACE."]),
+    matriz("s3b","Bloco B – Clareza da Demonstração",["A sequência das missões facilita a compreensão da progressão pedagógica proposta pelo modelo.","Os exemplos apresentados tornam os princípios do modelo mais fáceis de compreender.","A narrativa favorece a compreensão da proposta pedagógica.","As figuras e ilustrações auxiliam a interpretação do cenário.","O cenário é suficientemente detalhado para exemplificar a aplicação do modelo."]),
+    matriz("s3c","Bloco C – Potencial de Aplicação",["O cenário poderia servir como referência para o desenvolvimento de um jogo sério real.","Os princípios apresentados podem ser adaptados para outros domínios de aprendizagem.","O cenário demonstra potencial para apoiar o ensino de Pensamento Computacional.","O cenário evidencia possibilidades de promoção da equidade de gênero.","O cenário contribui para compreender a aplicabilidade do Modelo PLACE."]),
+    {tipo:"html", cartao:true, html:'<h3 style="font-size:18px">Comentários sobre o Cenário</h3>'},
+    aberta("s3_q1","Q1 – Quais aspectos do cenário ilustrativo contribuíram mais para compreender a aplicação do Modelo PLACE?"),
+    aberta("s3_q2","Q2 – Há algum princípio do modelo cuja representação no cenário poderia ser aprimorada? Explique."),
+    aberta("s3_q3","Q3 – Existe alguma missão, situação ou elemento narrativo que poderia ser modificado para representar melhor o modelo?"),
+    aberta("s3_q4","Q4 – Há algum aspecto importante do Modelo PLACE que não foi suficientemente representado no cenário?"),
+    aberta("s3_q5","Q5 – Apresente outras sugestões para aperfeiçoar o cenário ilustrativo.")
+   ]},
+ { id:"s4", titulo:"Seção IV – Avaliação do Modelo PLACE como Artefato de Design", curto:"Seção IV", cor:"var(--roxo)",
+   intro:`<p><b>Objetivo:</b> obter uma avaliação global do Modelo PLACE enquanto artefato conceitual destinado a orientar o design de jogos sérios voltados ao desenvolvimento do pensamento computacional e à promoção da equidade de gênero.</p><p><b>Escala:</b></p>${legenda(ESCALA_ART)}`,
+   itens:[
+    matriz("s4a","Bloco A – Fundamentação Científica",["O Modelo PLACE apresenta fundamentação teórica consistente.","Os referenciais teóricos selecionados são pertinentes ao problema abordado.","A integração entre os referenciais teóricos foi realizada de forma coerente.","O modelo apresenta consistência conceitual suficiente para sustentar sua proposta."]),
+    matriz("s4b","Bloco B – Utilidade",["O modelo possui potencial para orientar o desenvolvimento de jogos sérios.","O modelo pode apoiar decisões de design pedagógico.","O modelo pode ser utilizado por equipes multidisciplinares.","O modelo possui potencial de aplicação em diferentes domínios educacionais."]),
+    matriz("s4c","Bloco C – Inovação",["O Modelo PLACE apresenta contribuição original para a área de jogos sérios.","O modelo amplia o estado da arte em feedback pedagógico adaptativo.","A integração entre feedback pedagógico, pensamento computacional e equidade representa um diferencial da proposta."]),
+    matriz("s4d","Bloco D – Aplicabilidade",["O modelo pode ser aplicado em diferentes tipos de jogos sérios.","O modelo apresenta potencial para apoiar projetos futuros de pesquisa.","O modelo pode ser utilizado em diferentes níveis de ensino.","O modelo possui potencial de reutilização em outros contextos além do pensamento computacional."]),
+    matriz("s4e","Bloco E – Avaliação Geral",["Considero o Modelo PLACE adequado para orientar o design de jogos sérios educacionais.","O modelo atingiu os objetivos propostos.","Recomendaria o uso do Modelo PLACE em projetos de desenvolvimento de jogos sérios."]),
+    {tipo:"html", cartao:true, html:'<h3 style="font-size:18px">Comentários Finais</h3>'},
+    aberta("s4_q1","Q1 – Na sua avaliação, quais são os principais pontos fortes do Modelo PLACE?"),
+    aberta("s4_q2","Q2 – Quais aspectos do modelo ainda necessitam de aperfeiçoamento?"),
+    aberta("s4_q3","Q3 – Quais recomendações você faria para futuras versões do Modelo PLACE?"),
+    aberta("s4_q4","Q4 – Você considera que o Modelo PLACE possui potencial para contribuir com pesquisas e aplicações na área de jogos sérios educacionais? Justifique sua resposta.")
+   ]},
+ { id:"decl", titulo:"Declaração do Especialista", curto:"Declaração", cor:"var(--azul)",
+   intro:`<p>Revise suas respostas se desejar. Ao enviar, a avaliação é finalizada e não poderá mais ser alterada por este link.</p>`,
+   itens:[
+    {tipo:"check", id:"decl_aceite", obrig:true, enun:"Termo de Declaração", texto:"Declaro que realizei a avaliação dos materiais disponibilizados de forma independente, considerando minha experiência acadêmica e/ou profissional, e que as respostas apresentadas refletem meu julgamento técnico."},
+    {tipo:"texto", id:"decl_nome", enun:"Nome completo", obrig:true},
+    {tipo:"data", id:"decl_data", enun:"Data", obrig:true}
+   ]}
+];
+
+/* ---------------------------------------------------------------
+   Estado e armazenamento
+   --------------------------------------------------------------- */
+const params = new URLSearchParams(location.search);
+let codigo = (params.get("codigo") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+let estado = { respostas:{}, secao:0, maxSecao:0, atualizadoEm:null };
+let statusServidor = "";
+const LS = () => "place_aval_" + (codigo || "demo");
+
+function lerLocal(){ try{ const t = localStorage.getItem(LS()); return t ? JSON.parse(t) : null; }catch(e){ return null; } }
+function gravarLocal(){ try{ localStorage.setItem(LS(), JSON.stringify(estado)); }catch(e){} }
+
+async function chamar(acao, dados){
+  const corpo = JSON.stringify(Object.assign({acao:acao, codigo:codigo}, dados||{}));
+  const r = await fetch(SCRIPT_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:corpo, redirect:"follow"});
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  const j = await r.json();
+  if(!j.ok) { const e = new Error(j.erro || "erro"); e.codigoErro = j.erro; throw e; }
+  return j;
+}
+
+/* Salvamento */
+let timerServ = null, salvandoServ = false, pendente = false, ultimoOk = null;
+function mostrarEstado(tipo, txt){ const el = document.getElementById("estado"); el.className = "estado "+tipo; el.textContent = txt; }
+function hora(d){ return d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); }
+function marcarAlterado(){
+  estado.atualizadoEm = new Date().toISOString();
+  gravarLocal();
+  if(DEMO){ mostrarEstado("ok","Salvo neste navegador às "+hora(new Date())); return; }
+  mostrarEstado("salvando","Alterações não salvas…");
+  pendente = true;
+  clearTimeout(timerServ);
+  timerServ = setTimeout(salvarServidor, 2500);
+}
+async function salvarServidor(){
+  if(DEMO || !pendente) return;
+  if(salvandoServ){ clearTimeout(timerServ); timerServ = setTimeout(salvarServidor, 1500); return; }
+  salvandoServ = true; pendente = false;
+  mostrarEstado("salvando","Salvando…");
+  try{
+    await chamar("salvar", {rascunho: estado});
+    ultimoOk = new Date();
+    mostrarEstado(pendente ? "salvando" : "ok", pendente ? "Salvando…" : "Salvo às "+hora(ultimoOk));
+  }catch(e){
+    pendente = true;
+    if(e.codigoErro === "concluido"){ telaConcluida(); return; }
+    mostrarEstado("erro","Sem conexão. Salvo neste dispositivo; nova tentativa em instantes");
+    clearTimeout(timerServ); timerServ = setTimeout(salvarServidor, 15000);
+  }finally{ salvandoServ = false; }
+}
+function salvarAgora(){ if(!DEMO && pendente){ clearTimeout(timerServ); salvarServidor(); } }
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "hidden" && !DEMO && pendente && navigator.sendBeacon){
+    const ok = navigator.sendBeacon(SCRIPT_URL, new Blob([JSON.stringify({acao:"salvar", codigo:codigo, rascunho:estado})],{type:"text/plain;charset=utf-8"}));
+    if(ok) pendente = false;
+  }
+});
+window.addEventListener("beforeunload", function(e){ if(!DEMO && pendente){ e.preventDefault(); e.returnValue=""; } });
+
+/* ---------------------------------------------------------------
+   Renderização
+   --------------------------------------------------------------- */
+const app = document.getElementById("app");
+function el(tag, attrs, html){ const e = document.createElement(tag); if(attrs) for(const k in attrs){ if(k==="class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); } if(html!=null) e.innerHTML = html; return e; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const R = () => estado.respostas;
+
+function campoEscala(nome, rotulo){
+  const linha = el("div",{class:"linha-m"});
+  const idc = "c_"+nome;
+  linha.appendChild(el("div",{class:"crit", id:idc}, esc(rotulo)));
+  const g = el("div",{class:"escala", role:"radiogroup", "aria-labelledby":idc, "data-campo":nome});
+  ["1","2","3","4"].forEach(v=>{
+    const lb = el("label");
+    const inp = el("input",{type:"radio", name:nome, value:v, "aria-label":rotulo+": "+v});
+    if(R()[nome] === v) inp.checked = true;
+    inp.addEventListener("change", ()=>{ R()[nome] = v; limparErro(g); aoMudar(nome); });
+    lb.appendChild(inp); lb.appendChild(el("span",null,v)); g.appendChild(lb);
+  });
+  linha.appendChild(g);
+  return linha;
+}
+
+function areaTexto(id, enun, obrig){
+  const w = el("div",{class:"pergunta"});
+  w.appendChild(el("label",{class:"enun", for:"f_"+id}, esc(enun) + ''));
+  const t = el("textarea",{id:"f_"+id, "data-campo":id});
+  t.value = R()[id] || "";
+  t.addEventListener("input", ()=>{ R()[id] = t.value; limparErro(t); aoMudar(id); });
+  w.appendChild(t);
+  return w;
+}
+
+function renderItem(it, cont){
+  if(it.tipo === "html"){
+    if(it.cartao){ const c = el("section",{class:"cartao"}, it.html); cont.appendChild(c); }
+    else cont.appendChild(el("div",{class:"pergunta"}, it.html));
+    return;
+  }
+  if(it.tipo === "principio"){
+    const [cod,nome,camada,eixoL,eixo,cor,txt] = it.p;
+    const c = el("section",{class:"cartao principio", id:"bloco_"+cod});
+    c.appendChild(el("h3",null, esc(cod+" — "+nome)));
+    c.appendChild(el("div",{class:"ancora"}, "<b>Camada âncora:</b> "+esc(camada)+" &nbsp;|&nbsp; <b>"+esc(eixoL)+":</b> "+esc(eixo)));
+    const e = el("div",{class:"enunciado"+(cor==="verm"?" eq":"")}, esc(txt));
+    e.style.setProperty("--bg", COR[cor].bg); e.style.setProperty("--bd", COR[cor].bd);
+    c.appendChild(e);
+    const p = el("div",{class:"pergunta"});
+    p.appendChild(el("div",{class:"enun"}, "Avalie o princípio "+cod+" em cada critério"));
+    const m = el("div",{class:"matriz"});
+    CRITERIOS.forEach(([k,rot])=> m.appendChild(campoEscala(cod+"_"+k, rot)));
+    p.appendChild(m); c.appendChild(p);
+    const com = areaTexto(cod+"_comentario", "Comentários – "+cod+" (sempre que atribuir pontuação 1 ou 2, descreva os motivos)", false);
+    const al = el("div",{class:"alerta-coment", id:"al_"+cod}, "Você atribuiu nota 1 ou 2 a este princípio. Se possível, descreva os motivos abaixo.");
+    com.insertBefore(al, com.querySelector("textarea"));
+    c.appendChild(com);
+    cont.appendChild(c);
+    atualizarAlerta(cod);
+    return;
+  }
+  if(it.tipo === "matriz"){
+    const c = el("section",{class:"cartao", id:"bloco_"+it.id});
+    c.appendChild(el("h3",{style:"font-size:18px;margin-bottom:12px"}, esc(it.titulo)));
+    const m = el("div",{class:"matriz"});
+    it.linhas.forEach(([id,t])=> m.appendChild(campoEscala(id, t)));
+    c.appendChild(m); cont.appendChild(c);
+    return;
+  }
+  // perguntas simples ficam agrupadas num cartão corrente
+  let alvo = cont.lastElementChild;
+  if(!alvo || !alvo.classList.contains("grupo")){ alvo = el("section",{class:"cartao grupo"}); cont.appendChild(alvo); }
+  if(it.tipo === "texto_longo"){ alvo.appendChild(areaTexto(it.id, it.enun, it.obrig)); return; }
+  const w = el("div",{class:"pergunta"});
+  if(it.tipo === "radio"){
+    w.appendChild(el("div",{class:"enun", id:"q_"+it.id}, esc(it.enun)+''));
+    const g = el("div",{class:"opcoes", role:"radiogroup", "aria-labelledby":"q_"+it.id, "data-campo":it.id});
+    const ops = it.opcoes.slice(); if(it.outro) ops.push("__outro__");
+    ops.forEach(o=>{
+      const lb = el("label",{class:"opcao"+(o==="__outro__"?" com-texto":"")});
+      const inp = el("input",{type:"radio", name:it.id, value:o==="__outro__"?"Outro":o});
+      if(R()[it.id] === inp.value) inp.checked = true;
+      inp.addEventListener("change", ()=>{ R()[it.id] = inp.value; limparErro(g); aoMudar(it.id); });
+      lb.appendChild(inp);
+      if(o === "__outro__"){
+        lb.appendChild(el("span",null,"Outro:"));
+        const t = el("input",{type:"text", "aria-label":"Outra área", "data-campo":it.outro});
+        t.value = R()[it.outro] || "";
+        t.addEventListener("input", ()=>{ R()[it.outro] = t.value; if(t.value && R()[it.id]!=="Outro"){ inp.checked = true; R()[it.id]="Outro"; } limparErro(g); aoMudar(it.outro); });
+        lb.appendChild(t);
+      } else lb.appendChild(el("span",null,esc(o)));
+      g.appendChild(lb);
+    });
+    w.appendChild(g);
+  } else if(it.tipo === "numero" || it.tipo === "texto" || it.tipo === "data"){
+    w.appendChild(el("label",{class:"enun", for:"f_"+it.id}, esc(it.enun)+''));
+    const tipo = it.tipo==="numero" ? "number" : it.tipo==="data" ? "date" : "text";
+    const inp = el("input",{type:tipo, id:"f_"+it.id, "data-campo":it.id});
+    if(tipo==="number"){ inp.min = "0"; inp.max = "70"; inp.step = "1"; inp.inputMode = "numeric"; inp.style.maxWidth = "160px"; }
+    if(tipo==="date"){ inp.style.maxWidth = "220px"; if(!R()[it.id]){ R()[it.id] = new Date().toLocaleDateString("sv-SE"); } }
+    inp.value = R()[it.id] || "";
+    inp.addEventListener("input", ()=>{ R()[it.id] = inp.value; limparErro(inp); aoMudar(it.id); });
+    w.appendChild(inp);
+  } else if(it.tipo === "check"){
+    w.appendChild(el("div",{class:"enun"}, esc(it.enun)+''));
+    const lb = el("label",{class:"opcao", "data-campo":it.id, style:"align-items:flex-start"});
+    const inp = el("input",{type:"checkbox", style:"margin-top:4px"});
+    inp.checked = R()[it.id] === "Sim";
+    inp.addEventListener("change", ()=>{ R()[it.id] = inp.checked ? "Sim" : ""; limparErro(lb); aoMudar(it.id); });
+    lb.appendChild(inp); lb.appendChild(el("span",null,esc(it.texto)));
+    w.appendChild(lb);
+  }
+  alvo.appendChild(w);
+}
+
+function aoMudar(campo){
+  const m = /^([PE]\d)_/.exec(campo);
+  if(m) atualizarAlerta(m[1]);
+  marcarAlterado();
+}
+function exigeComentario(cod){ return CRITERIOS.some(([k])=>{ const v = R()[cod+"_"+k]; return v==="1"||v==="2"; }); }
+function atualizarAlerta(cod){ const a = document.getElementById("al_"+cod); if(a) a.classList.toggle("ativo", exigeComentario(cod)); }
+
+/* Validação */
+function limparErro(n){ n.classList.remove("erro-campo"); const nx = n.nextElementSibling; if(nx && nx.classList.contains("msg-erro")) nx.remove(); }
+function vazio(v){ return v==null || String(v).trim()===""; }
+function pendencias(idx){
+  const s = SECOES[idx], f = [];
+  s.itens.forEach(it=>{
+    if(it.tipo==="principio"){
+      const cod = it.p[0];
+      CRITERIOS.forEach(([k])=>{ if(vazio(R()[cod+"_"+k])) f.push([cod+"_"+k,"Escolha uma nota de 1 a 4."]); });
+      if(exigeComentario(cod) && vazio(R()[cod+"_comentario"])) f.push([cod+"_comentario","Descreva os motivos das notas 1 ou 2."]);
+    } else if(it.tipo==="matriz"){
+      it.linhas.forEach(([id])=>{ if(vazio(R()[id])) f.push([id,"Escolha uma nota de 1 a 4."]); });
+    } else if(it.id){
+      if(vazio(R()[it.id])) f.push([it.id,"Sem resposta."]);
+      else if(it.outro && R()[it.id]==="Outro" && vazio(R()[it.outro])) f.push([it.id,"Informe qual é a outra área."]);
+      else if(it.tipo==="numero"){ const n = Number(R()[it.id]); if(!(n>=0 && n<=70)) f.push([it.id,"Informe um número entre 0 e 70."]); }
+    }
+  });
+  return f;
+}
+function mostrarPendencias(f){
+  f.forEach(([id,msg])=>{
+    const n = app.querySelector('[data-campo="'+id+'"]');
+    if(!n) return;
+    const alvo = n.closest(".opcao") && n.tagName==="INPUT" && n.type==="text" ? n.closest(".opcoes") : n;
+    if(alvo.classList.contains("erro-campo")) return;
+    alvo.classList.add("erro-campo");
+    alvo.insertAdjacentElement("afterend", el("div",{class:"msg-erro"}, esc(msg)));
+  });
+  const p = app.querySelector(".erro-campo");
+  if(p){ p.scrollIntoView({behavior:"smooth", block:"center"}); const foc = p.querySelector("input,textarea") || p; setTimeout(()=>foc.focus({preventScroll:true}),400); }
+}
+
+function htmlMateriais(){
+  const m = (CFG.MATERIAIS||[]).filter(x=>x && x.url);
+  if(!m.length) return "";
+  return '<div class="materiais"><b>Materiais para consulta durante a avaliação:</b><ul>'+m.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.titulo)+'</a></li>').join("")+'</ul></div>';
+}
+
+function renderSecao(){
+  const idx = estado.secao, s = SECOES[idx];
+  app.innerHTML = "";
+  const cab = el("section",{class:"cartao titulo-secao"});
+  cab.style.setProperty("--cor", s.cor);
+  cab.appendChild(el("h2",null, esc(s.titulo)));
+  if(s.sub) cab.appendChild(el("div",{style:"font-family:Poppins,sans-serif;font-weight:600;color:#444;margin-top:4px"}, esc(s.sub)));
+  cab.appendChild(el("div",{class:"intro"}, s.intro.replace("__MATERIAIS__", htmlMateriais())));
+  app.appendChild(cab);
+  s.itens.forEach(it=> renderItem(it, app));
+
+  const nav = el("div",{class:"nav"});
+  const ant = el("button",{class:"btn sec", type:"button"}, "← Anterior");
+  ant.disabled = idx===0; if(idx===0) ant.style.visibility="hidden";
+  ant.addEventListener("click", ()=> irPara(idx-1));
+  const ult = idx === SECOES.length-1;
+  const prox = el("button",{class:"btn prim", type:"button"}, ult ? "Enviar avaliação" : "Próxima →");
+  prox.addEventListener("click", ()=> ult ? enviar(prox) : avancar());
+  nav.appendChild(ant); nav.appendChild(prox);
+  app.appendChild(nav);
+  if(CFG.CONTATO) app.appendChild(el("p",{class:"rodape"}, "Dúvidas: <a href=\"mailto:"+esc(CFG.CONTATO)+"\">"+esc(CFG.CONTATO)+"</a>"));
+  atualizarBarra();
+}
+
+function atualizarBarra(){
+  document.getElementById("barra").hidden = false;
+  const p = document.getElementById("passos"); p.innerHTML = "";
+  SECOES.forEach((s,i)=>{
+    const b = el("button",{class:"passo"+(i<estado.secao||i<=estado.maxSecao&&i!==estado.secao?" feito":"")+(i===estado.secao?" atual":""), type:"button", title:s.curto, "aria-label":"Ir para "+s.curto});
+    b.disabled = i > estado.maxSecao;
+    b.addEventListener("click", ()=>{ if(i<=estado.maxSecao) irPara(i); });
+    p.appendChild(b);
+  });
+  document.getElementById("rotuloSecao").textContent = "Etapa "+(estado.secao+1)+" de "+SECOES.length+" · "+SECOES[estado.secao].curto;
+}
+
+function irPara(i){
+  estado.secao = i; estado.maxSecao = Math.max(estado.maxSecao, i);
+  marcarAlterado(); salvarAgora();
+  renderSecao(); window.scrollTo({top:document.querySelector(".barra").offsetTop, behavior:"auto"});
+}
+function avancar(){ irPara(estado.secao+1); }
+
+async function enviar(btn){
+  let faltam = 0;
+  for(let i=0;i<SECOES.length;i++) faltam += pendencias(i).filter(x=>!/_comentario$/.test(x[0])).length;
+  if(faltam && !confirm("Há "+faltam+" item(ns) sem resposta. Nenhum campo é obrigatório. Deseja enviar a avaliação assim mesmo?")) return;
+  const respostas = {};
+  SECOES.forEach(s=> s.itens.forEach(it=>{
+    if(it.tipo==="principio"){ const c=it.p[0]; CRITERIOS.forEach(([k])=> respostas[c+"_"+k]=vazio(R()[c+"_"+k])?"":Number(R()[c+"_"+k])); respostas[c+"_comentario"]=R()[c+"_comentario"]||""; }
+    else if(it.tipo==="matriz"){ it.linhas.forEach(([id])=> respostas[id]=vazio(R()[id])?"":Number(R()[id])); }
+    else if(it.id){ respostas[it.id] = R()[it.id]||""; if(it.outro) respostas[it.outro] = R()[it.id]==="Outro" ? (R()[it.outro]||"") : ""; }
+  }));
+  if(DEMO){ estado.concluido = true; gravarLocal(); telaConcluida(true); console.log("Respostas (demonstração):", respostas); return; }
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try{
+    clearTimeout(timerServ);
+    await chamar("enviar", {respostas:respostas, rascunho:estado});
+    pendente = false;
+    estado.concluido = true; gravarLocal();
+    telaConcluida();
+  }catch(e){
+    btn.disabled = false; btn.textContent = "Enviar avaliação";
+    if(e.codigoErro==="concluido"){ telaConcluida(); return; }
+    alert("Não foi possível enviar agora. Suas respostas continuam salvas neste dispositivo. Verifique a conexão e tente novamente.");
+  }
+}
+
+/* Telas especiais */
+function telaConcluida(demo){
+  pendente = false;
+  document.getElementById("barra").hidden = true;
+  app.innerHTML = '<section class="cartao tela"><h2>Avaliação enviada. Obrigado!</h2><p>Sua contribuição foi registrada com sucesso. Você já pode fechar esta página.</p>'+(demo?'<p class="dica">(Modo demonstração: nada foi enviado. As respostas aparecem no console do navegador.)</p><p><button class="btn sec" type="button" id="recomecar">Recomeçar teste</button></p>':'')+'</section>';
+  if(demo){ document.getElementById("recomecar").onclick = ()=>{ localStorage.removeItem(LS()); location.reload(); }; }
+}
+function telaCodigo(msg){
+  app.innerHTML = '<section class="cartao tela"><h2>Acesse sua avaliação</h2><p>Use o link pessoal que você recebeu por e-mail ou digite seu código de acesso.</p>'+(msg?'<p class="msg-erro">'+esc(msg)+'</p>':'')+'<input type="text" id="campoCodigo" aria-label="Código de acesso" autocomplete="off" maxlength="16"><button class="btn prim" type="button" id="btnCodigo">Continuar</button></section>';
+  const go = ()=>{ const v = document.getElementById("campoCodigo").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""); if(v){ const u = new URL(location.href); u.searchParams.set("codigo", v); location.href = u.toString(); } };
+  document.getElementById("btnCodigo").onclick = go;
+  document.getElementById("campoCodigo").addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+}
+
+/* Início */
+async function iniciar(){
+  if(DEMO){
+    document.getElementById("avisoDemo").hidden = false;
+    const l = lerLocal(); if(l) estado = Object.assign(estado, l);
+    if(estado.concluido){ telaConcluida(true); return; }
+    renderSecao(); mostrarEstado("ok", l ? "Progresso recuperado deste navegador" : "Salvo automaticamente neste navegador");
+    return;
+  }
+  if(!codigo){ telaCodigo(); return; }
+  const local = lerLocal();
+  try{
+    const j = await chamar("carregar");
+    if(j.status === "concluido"){ telaConcluida(); return; }
+    const serv = j.rascunho;
+    const tl = local && local.atualizadoEm ? Date.parse(local.atualizadoEm) : 0;
+    const ts = serv && serv.atualizadoEm ? Date.parse(serv.atualizadoEm) : 0;
+    if(tl > ts){ estado = Object.assign(estado, local); pendente = true; }
+    else if(serv){ estado = Object.assign(estado, serv); }
+    estado.concluido = false;
+    renderSecao();
+    if(pendente) salvarServidor();
+    else mostrarEstado("ok", serv ? "Progresso recuperado · última gravação às "+hora(new Date(ts)) : "Suas respostas serão salvas automaticamente");
+  }catch(e){
+    if(e.codigoErro === "codigo_invalido"){ telaCodigo("Código não encontrado. Confira o link recebido."); return; }
+    if(local){ estado = Object.assign(estado, local); renderSecao(); pendente = true; mostrarEstado("erro","Sem conexão. Continuando com o que foi salvo neste dispositivo"); clearTimeout(timerServ); timerServ = setTimeout(salvarServidor, 15000); return; }
+    app.innerHTML = '<section class="cartao tela"><h2>Não foi possível conectar</h2><p>Verifique sua conexão com a internet e recarregue a página.</p><button class="btn prim" type="button" onclick="location.reload()">Tentar novamente</button></section>';
+  }
+}
+iniciar();
+})();
+</script>
+</body>
+</html>
